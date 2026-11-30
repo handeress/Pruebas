@@ -23,3 +23,10 @@ Se ve en https://handeress.github.io/Pruebas/ cuando GitHub Pages está activo (
 
 - `revision-actividades/index.html`: lista de chequeo de las actividades por revisar de la app Presupuestos, con casilla de aprobación y observación por actividad. Guarda en el celular y el botón de abajo copia el resultado para pegarlo en el chat.
 - Se ve en https://handeress.github.io/Pruebas/revision-actividades/
+
+## Panorámica estéreo (Cabaña Suesca)
+
+- `panoramica/index.html`: visor 360 en el celular (dedo, giroscopio y modo Gafas con pantalla partida para cardboard).
+- `panoramica/suesca-panoramica-interior-V1.jpg`: 3840×3840, arriba ojo izquierdo y abajo ojo derecho (equirectangular estéreo). Sale del IFC "Cabaña Suesca construccio VF" (Drive, 12-nov-2026); cámara en el salón a 1,60 m sobre el piso.
+- `herramientas/panoramica/`: `extraer.py` pasa el IFC a mallas e `render.py` renderiza en Blender (bpy, Cycles), con argumentos `x= y= z= az= w= s= stereo=1 out=`.
+- Se ve en https://handeress.github.io/Pruebas/panoramica/

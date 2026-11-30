@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Cabaña Suesca · panorámica estéreo</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,sans-serif;color:#fff}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+button,a.b{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:20px;padding:9px 14px;font-size:15px;text-decoration:none}
+button.on{background:#c08a3e;border-color:#c08a3e}
+#msg{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:14px;opacity:.85;pointer-events:none}
+#line{position:fixed;top:0;bottom:0;left:50%;width:2px;background:#000;display:none}
+body.gafas #bar{opacity:.25}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="line"></div>
+<div id="msg">Cargando…</div>
+<div id="bar">
+  <button id="bGiro">Giroscopio</button>
+  <button id="bGafas">Gafas</button>
+  <a class="b" id="bDesc" href="suesca-panoramica-interior-V1.jpg" download>Imagen</a>
+</div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const IMG='suesca-panoramica-interior-V1.jpg';   // arriba ojo izquierdo, abajo ojo derecho
+const cv=document.getElementById('c'), msg=document.getElementById('msg');
+const r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2));
+const scL=new THREE.Scene(), scR=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(75,1,0.1,100);
+const geo=new THREE.SphereGeometry(10,96,64); geo.scale(-1,1,1);
+new THREE.TextureLoader().load(IMG,t=>{
+  t.colorSpace=THREE.SRGBColorSpace; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false;
+  const tl=t.clone(); tl.repeat.set(1,.5); tl.offset.set(0,.5); tl.needsUpdate=true;
+  const tr=t.clone(); tr.repeat.set(1,.5); tr.offset.set(0,0); tr.needsUpdate=true;
+  scL.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tl})));
+  scR.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tr})));
+  msg.textContent='Arrastra para mirar · Gafas: celular horizontal';
+  setTimeout(()=>msg.textContent='',4000);
+},undefined,()=>msg.textContent='No cargó la imagen');
+
+// mirar con el dedo
+let lon=180,lat=0,drag=null,fovT=75;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,lon,lat};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag||giro)return;const k=cam.fov/innerHeight;
+  lon=drag.lon+(drag.x-e.clientX)*k; lat=Math.max(-85,Math.min(85,drag.lat+(e.clientY-drag.y)*k));});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{fovT=Math.max(40,Math.min(100,fovT+e.deltaY*.05))},{passive:true});
+
+// giroscopio
+let giro=false, ori=null, scrOri=0;
+addEventListener('deviceorientation',e=>{ori=e});
+addEventListener('orientationchange',()=>scrOri=+(screen.orientation?.angle??window.orientation??0));
+scrOri=+(screen.orientation?.angle??window.orientation??0);
+const zee=new THREE.Vector3(0,0,1), q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)), eu=new THREE.Euler(), q0=new THREE.Quaternion();
+function oriQuat(q){const D=THREE.MathUtils.degToRad;
+  eu.set(D(ori.beta||0),D(ori.alpha||0),-D(ori.gamma||0),'YXZ'); q.setFromEuler(eu); q.multiply(q1);
+  q.multiply(q0.setFromAxisAngle(zee,-D(scrOri)));}
+async function setGiro(on){
+  if(on&&typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
+    try{if(await DeviceOrientationEvent.requestPermission()!=='granted')on=false}catch(e){on=false}}
+  giro=on; document.getElementById('bGiro').classList.toggle('on',on);}
+document.getElementById('bGiro').onclick=()=>setGiro(!giro);
+
+// gafas (pantalla partida, un ojo por lado)
+let gafas=false;
+document.getElementById('bGafas').onclick=async()=>{
+  gafas=!gafas; document.body.classList.toggle('gafas',gafas);
+  document.getElementById('bGafas').classList.toggle('on',gafas);
+  document.getElementById('line').style.display=gafas?'block':'none';
+  if(gafas){try{await document.documentElement.requestFullscreen()}catch(e){}
+    try{await screen.orientation.lock('landscape')}catch(e){}
+    if(!giro)setGiro(true);}
+  else{try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
+};
+
+function size(){r.setSize(innerWidth,innerHeight,false)}
+addEventListener('resize',size); size();
+r.setAnimationLoop(()=>{
+  if(giro&&ori&&ori.alpha!=null){oriQuat(cam.quaternion);}
+  else{const p=THREE.MathUtils.degToRad(90-lat), t=THREE.MathUtils.degToRad(lon);
+    cam.lookAt(Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t));}
+  const W=innerWidth,H=innerHeight;
+  if(gafas){cam.fov=90;cam.aspect=(W/2)/H;cam.updateProjectionMatrix();r.setScissorTest(true);
+    r.setViewport(0,0,W/2,H);r.setScissor(0,0,W/2,H);r.render(scL,cam);
+    r.setViewport(W/2,0,W/2,H);r.setScissor(W/2,0,W/2,H);r.render(scR,cam);r.setScissorTest(false);}
+  else{cam.fov+=(fovT-cam.fov)*.2;cam.aspect=W/H;cam.updateProjectionMatrix();r.setViewport(0,0,W,H);r.render(scL,cam);}
+});
+</script>
+</body>
+</html>
