@@ -11,7 +11,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:syste
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
 button,a.b{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:20px;padding:9px 14px;font-size:15px;text-decoration:none}
 button.on{background:#c08a3e;border-color:#c08a3e}
-#msg{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:14px;opacity:.85;pointer-events:none}
+#vis{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+body.gafas #vis{display:none}
+#msg{position:fixed;top:52px;left:0;right:0;text-align:center;font-size:14px;opacity:.85;pointer-events:none}
 #line{position:fixed;top:0;bottom:0;left:50%;width:2px;background:#000;display:none}
 body.gafas #bar{opacity:.25}
 </style>
@@ -19,6 +21,7 @@ body.gafas #bar{opacity:.25}
 <body>
 <canvas id="c"></canvas>
 <div id="line"></div>
+<div id="vis"></div>
 <div id="msg">Cargando…</div>
 <div id="bar">
   <button id="bGiro">Giroscopio</button>
@@ -28,22 +31,35 @@ body.gafas #bar{opacity:.25}
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-const IMG='suesca-panoramica-interior-V2.jpg';   // arriba ojo izquierdo, abajo ojo derecho
+// vistas: agregar aquí cada nueva panorámica (arriba ojo izquierdo, abajo ojo derecho)
+const VISTAS=[
+ {n:'Salón',img:'suesca-panoramica-interior-V2.jpg'},
+ {n:'Desde la cama',img:'suesca-panoramica-cama-V1.jpg'},
+];
 const cv=document.getElementById('c'), msg=document.getElementById('msg');
 const r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
 r.setPixelRatio(Math.min(devicePixelRatio,2));
 const scL=new THREE.Scene(), scR=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,0.1,100);
 const geo=new THREE.SphereGeometry(10,96,64); geo.scale(-1,1,1);
-new THREE.TextureLoader().load(IMG,t=>{
-  t.colorSpace=THREE.SRGBColorSpace; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false;
-  const tl=t.clone(); tl.repeat.set(1,.5); tl.offset.set(0,.5); tl.needsUpdate=true;
-  const tr=t.clone(); tr.repeat.set(1,.5); tr.offset.set(0,0); tr.needsUpdate=true;
-  scL.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tl})));
-  scR.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tr})));
-  msg.textContent='Arrastra para mirar · Gafas: celular horizontal';
-  setTimeout(()=>msg.textContent='',4000);
-},undefined,()=>msg.textContent='No cargó la imagen');
+const mL=new THREE.MeshBasicMaterial(), mR=new THREE.MeshBasicMaterial();
+scL.add(new THREE.Mesh(geo,mL)); scR.add(new THREE.Mesh(geo,mR));
+const loader=new THREE.TextureLoader(), vis=document.getElementById('vis'); let actual=-1;
+function cargar(i){
+  if(i===actual)return; actual=i; msg.textContent='Cargando '+VISTAS[i].n+'…';
+  [...vis.children].forEach((b,k)=>b.classList.toggle('on',k===i));
+  document.getElementById('bDesc').href=VISTAS[i].img;
+  try{history.replaceState(null,'','#'+i)}catch(e){}
+  loader.load(VISTAS[i].img,t=>{
+    t.colorSpace=THREE.SRGBColorSpace; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false;
+    const tl=t.clone(); tl.repeat.set(1,.5); tl.offset.set(0,.5); tl.needsUpdate=true;
+    const tr=t.clone(); tr.repeat.set(1,.5); tr.offset.set(0,0); tr.needsUpdate=true;
+    [mL.map,mR.map].forEach(x=>x&&x.dispose()); mL.map=tl; mR.map=tr; mL.needsUpdate=mR.needsUpdate=true;
+    msg.textContent=VISTAS[i].n+' · arrastra para mirar'; setTimeout(()=>msg.textContent='',3000);
+  },undefined,()=>msg.textContent='No cargó la imagen');
+}
+VISTAS.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v.n;b.onclick=()=>cargar(i);vis.appendChild(b);});
+cargar(Math.min(VISTAS.length-1,Math.max(0,parseInt(location.hash.slice(1))||0)));
 
 // mirar con el dedo
 let lon=180,lat=0,drag=null,fovT=75;
