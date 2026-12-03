@@ -25,6 +25,7 @@ body.gafas #bar{opacity:.25}
 <div id="msg">Cargando…</div>
 <div id="bar">
   <button id="bGiro">Giroscopio</button>
+  <button id="bFull">Pantalla completa</button>
   <button id="bGafas">Gafas</button>
   <a class="b" id="bDesc" href="suesca-panoramica-interior-V2.jpg" download>Imagen</a>
 </div>
@@ -95,6 +96,17 @@ document.getElementById('bGafas').onclick=async()=>{
     if(!giro)setGiro(true);}
   else{try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 };
+
+// pantalla completa (Android/PC; en iPhone Safari no lo permite)
+const de=document.documentElement, bFull=document.getElementById('bFull');
+const enFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+if(!(de.requestFullscreen||de.webkitRequestFullscreen)) bFull.style.display='none';
+bFull.onclick=async()=>{try{
+  if(enFull()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else await (de.requestFullscreen||de.webkitRequestFullscreen).call(de);
+}catch(e){msg.textContent='El navegador no permitió pantalla completa';}};
+const marcaFull=()=>{bFull.classList.toggle('on',enFull()); bFull.textContent=enFull()?'Salir':'Pantalla completa';};
+document.addEventListener('fullscreenchange',marcaFull); document.addEventListener('webkitfullscreenchange',marcaFull);
 
 function size(){r.setSize(innerWidth,innerHeight,false)}
 addEventListener('resize',size); size();
